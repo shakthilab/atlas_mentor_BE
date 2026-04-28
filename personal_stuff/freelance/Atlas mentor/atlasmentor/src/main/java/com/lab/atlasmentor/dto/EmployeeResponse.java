@@ -14,7 +14,7 @@ public class EmployeeResponse {
     private BranchDto branch;
     private String status;
     private Boolean isVerified;
-    private List<RoleDto> roles;
+    private RoleDto role;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private User createdBy;
@@ -23,7 +23,7 @@ public class EmployeeResponse {
     public EmployeeResponse() {}
 
     public EmployeeResponse(Long id, String name, String email, String phone, Long branchId, BranchDto branch,
-                         String status, Boolean isVerified, List<RoleDto> roles, 
+                         String status, Boolean isVerified, RoleDto role, 
                          LocalDateTime createdAt, LocalDateTime updatedAt, User createdBy, User updatedBy) {
         this.id = id;
         this.name = name;
@@ -33,7 +33,7 @@ public class EmployeeResponse {
         this.branch = branch;
         this.status = status;
         this.isVerified = isVerified;
-        this.roles = roles;
+        this.role = role;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.createdBy = createdBy;
@@ -65,8 +65,8 @@ public class EmployeeResponse {
     public Boolean getIsVerified() { return isVerified; }
     public void setIsVerified(Boolean isVerified) { this.isVerified = isVerified; }
 
-    public List<RoleDto> getRoles() { return roles; }
-    public void setRoles(List<RoleDto> roles) { this.roles = roles; }
+    public RoleDto getRole() { return role; }
+    public void setRole(RoleDto role) { this.role = role; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

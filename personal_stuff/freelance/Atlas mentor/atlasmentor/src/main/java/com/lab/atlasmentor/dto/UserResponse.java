@@ -1,8 +1,8 @@
 package com.lab.atlasmentor.dto;
 
 import com.lab.atlasmentor.enums.ReferralType;
-import com.lab.atlasmentor.enums.UserRole;
 import com.lab.atlasmentor.enums.UserStatus;
+import com.lab.atlasmentor.model.Role;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -14,7 +14,7 @@ public class UserResponse {
     private String name;
     private String email;
     private String phone;
-    private UserRole role;
+    private Role role;
     private UserStatus status;
     private Boolean isVerified;
     private BranchResponse branch;
@@ -23,7 +23,7 @@ public class UserResponse {
     private ReferralType referralType;
     private CompanyDetailsResponse companyDetails;
     
-    public UserResponse(Long id, String name, String email, String phone, UserRole role, 
+    public UserResponse(Long id, String name, String email, String phone, Role role, 
                        UserStatus status, Boolean isVerified, BranchResponse branch, 
                        LocalDateTime createdAt, LocalDateTime updatedAt, ReferralType referralType, 
                        CompanyDetailsResponse companyDetails) {

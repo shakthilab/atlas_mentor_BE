@@ -32,12 +32,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("UPDATE User u SET u.password = :password, u.passwordResetToken = null, u.passwordResetTokenExpiresAt = null WHERE u.id = :userId")
     void resetPassword(@Param("userId") Long userId, @Param("password") String password);
     
-    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.name IN :roleNames")
+    @Query("SELECT DISTINCT u FROM User u WHERE u.role.name IN :roleNames")
     List<User> findByRoleNames(@Param("roleNames") List<String> roleNames);
     
     @Query(value = "SELECT DISTINCT u.* FROM users u " +
-           "JOIN user_roles ur ON u.id = ur.user_id " +
-           "JOIN roles r ON r.id = ur.role_id " +
+           "JOIN roles r ON r.id = u.role_id " +
            "WHERE (:role IS NULL OR r.name = :role) " +
            "AND (:branch IS NULL OR u.branch_id = :branch) " +
            "AND (:search IS NULL OR " +
@@ -57,22 +56,22 @@ public interface UserRepository extends JpaRepository<User, Long> {
     void updateUserStatus(@Param("userId") Long userId, @Param("status") UserStatus status);
     
     // Hierarchy query methods
-    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.name = 'MANAGER'")
+    @Query("SELECT DISTINCT u FROM User u WHERE u.role.name = 'MANAGER'")
     List<User> findAllManagers();
     
     @Query("SELECT u FROM User u WHERE u.id IN :userIds")
     List<User> findUsersByIds(@Param("userIds") List<Long> userIds);
     
-    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name IN ('SENIOR_COUNSELLOR', 'JUNIOR_COUNSELLOR', 'COUNSELLOR') AND u.id IN :userIds")
+    @Query("SELECT u FROM User u WHERE u.role.name IN ('SENIOR_COUNSELLOR', 'JUNIOR_COUNSELLOR', 'COUNSELLOR') AND u.id IN :userIds")
     List<User> findCounsellorsByIds(@Param("userIds") List<Long> userIds);
     
-    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name = 'SENIOR_COUNSELLOR'")
+    @Query("SELECT u FROM User u WHERE u.role.name = 'SENIOR_COUNSELLOR'")
     List<User> findAllSeniorCounsellors();
     
-    @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name IN ('JUNIOR_COUNSELLOR', 'COUNSELLOR')")
+    @Query("SELECT u FROM User u WHERE u.role.name IN ('JUNIOR_COUNSELLOR', 'COUNSELLOR')")
     List<User> findAllJuniorCounsellors();
     
-    @Query("SELECT COUNT(s) FROM Student s WHERE s.assignedCounsellorId = :counsellorId")
+    @Query("SELECT COUNT(s) FROM Student s WHERE s.assignedBy = :counsellorId")
     Long countStudentsByCounsellorId(@Param("counsellorId") Long counsellorId);
     
 }

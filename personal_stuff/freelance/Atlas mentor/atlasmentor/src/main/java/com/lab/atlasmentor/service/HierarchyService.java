@@ -57,7 +57,7 @@ public class HierarchyService {
                     emp.getEmail(),
                     emp.getPhone(),
                     emp.getStatus().toString(),
-                    emp.getRoles().stream().map(role -> role.getName()).collect(Collectors.toList())
+                    emp.getRole().getName()
                 ))
                 .collect(Collectors.toList());
             
@@ -96,7 +96,7 @@ public class HierarchyService {
         Map<Long, Long> studentCountMap = allJuniorCounsellors.stream()
             .collect(Collectors.toMap(
                 User::getId,
-                jc -> studentRepository.countStudentsByAssignedCounsellorId(jc.getId())
+                jc -> studentRepository.countStudentsByAssignedBy(jc.getId())
             ));
         
         return seniorCounsellors.stream().map(senior -> {

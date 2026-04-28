@@ -2,17 +2,13 @@ package com.lab.atlasmentor.service;
 
 import com.lab.atlasmentor.model.Role;
 import com.lab.atlasmentor.model.User;
-import com.lab.atlasmentor.model.UserRole;
 import com.lab.atlasmentor.repository.RoleRepository;
 import com.lab.atlasmentor.repository.UserRepository;
-import com.lab.atlasmentor.repository.UserRoleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -23,9 +19,6 @@ public class RoleService {
 
     @Autowired
     private UserRepository userRepository;
-
-    @Autowired
-    private UserRoleRepository userRoleRepository;
 
     public Role findOrCreateRole(String roleName) {
         return roleRepository.findByName(roleName)
@@ -51,25 +44,19 @@ public class RoleService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         Role role = findRole(roleName);
-
-        UserRole userRole = new UserRole(user, role);
-        userRoleRepository.save(userRole);
+        user.setRole(role);
+        userRepository.save(user);
     }
 
     @Transactional
-    public void assignRolesToUser(Long userId, Set<String> roleNames) {
+    public void assignRolesToUser(Long userId, String roleName) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // Remove existing roles
-        userRoleRepository.deleteByUserId(userId);
-
-        // Assign new roles
-        for (String roleName : roleNames) {
-            Role role = findRole(roleName);
-            UserRole userRole = new UserRole(user, role);
-            userRoleRepository.save(userRole);
-        }
+        // Assign single role (take first role from set for backward compatibility)
+        Role role = findRole(roleName);
+        user.setRole(role);
+        userRepository.save(user);
     }
 
     @Transactional
@@ -78,29 +65,33 @@ public class RoleService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         Role role = findRoleById(roleId);
-
-        UserRole userRole = new UserRole(user, role);
-        userRoleRepository.save(userRole);
+        user.setRole(role);
+        userRepository.save(user);
     }
 
     @Transactional
     public void removeRoleFromUser(Long userId, String roleName) {
+        // This method doesn't make sense with single role - user must have a role
+        // For now, we'll set role to null, but this should be handled by business logic
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-
-        Role role = findRole(roleName);
-        userRoleRepository.deleteByUserIdAndRoleId(userId, role.getId());
+        
+        if (user.getRole() != null && user.getRole().getName().equals(roleName)) {
+            user.setRole(null);
+            userRepository.save(user);
+        }
     }
 
-    public Set<String> getUserRoles(Long userId) {
-        List<UserRole> userRoles = userRoleRepository.findByUserId(userId);
-        return userRoles.stream()
-                .map(ur -> ur.getRole().getName())
-                .collect(Collectors.toSet());
+    public String getUserRole(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return user.getRole() != null ? user.getRole().getName() : null;
     }
 
     public boolean hasRole(Long userId, String roleName) {
-        return userRoleRepository.existsByUserIdAndRoleName(userId, roleName);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return user.hasRole(roleName);
     }
 
     public List<Role> getAllRoles() {

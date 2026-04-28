@@ -30,13 +30,18 @@ public class Student extends BaseEntity {
     
     @Column(name = "branch_id", nullable = false)
     private Long branchId;
-    
-    @Column(name = "assigned_counsellor_id")
-    private Long assignedCounsellorId;
-    
-    @Column(name = "referral_id")
-    private Long referralId;
-    
+//
+//    @Column(name = "assigned_counsellor_id")
+//    private Long assignedCounsellorId;
+//
+//    @Column(name = "referral_id")
+//    private Long referralId;
+//
+
+    @Column(name = "assignedBy_id")
+    private Long assignedBy;
+
+
     @Column(name = "company_id")
     private Long companyId;
     

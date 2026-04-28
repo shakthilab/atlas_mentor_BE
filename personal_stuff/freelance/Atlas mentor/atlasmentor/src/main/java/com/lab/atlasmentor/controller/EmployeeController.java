@@ -32,7 +32,8 @@ public class EmployeeController {
             @RequestParam(required = false) Long branch,
             @RequestParam(required = false) String search) {
         try {
-            Page<EmployeeResponse> employees = authService.getAllEmployees(page, size, role, branch, search);
+            String roleStr = role != null ? role : null;
+            Page<EmployeeResponse> employees = authService.getAllEmployees(page, size, roleStr, branch, search);
             ApiResponse<Page<EmployeeResponse>> response = ApiResponse.success("Employees retrieved successfully", employees);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

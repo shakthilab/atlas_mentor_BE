@@ -1,6 +1,5 @@
 package com.lab.atlasmentor.dto;
 
-import com.lab.atlasmentor.enums.UserRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,7 +26,7 @@ public class CreateUserRequest {
     private String phone;
     
     @NotNull(message = "Role is required")
-    private UserRole role;
+    private String role;
     
     private Long branchId;
 }

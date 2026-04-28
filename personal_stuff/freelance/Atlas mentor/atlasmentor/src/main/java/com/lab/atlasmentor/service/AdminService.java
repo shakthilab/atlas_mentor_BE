@@ -4,12 +4,7 @@ import com.lab.atlasmentor.dto.*;
 import com.lab.atlasmentor.exception.EmailAlreadyExistsException;
 import com.lab.atlasmentor.exception.UserNotFoundException;
 import com.lab.atlasmentor.model.*;
-import com.lab.atlasmentor.repository.UserRepository;
-import com.lab.atlasmentor.repository.ReferralDetailsRepository;
-import com.lab.atlasmentor.repository.UserRoleRepository;
-import com.lab.atlasmentor.repository.BranchRepository;
-import com.lab.atlasmentor.repository.CompanyDetailsRepository;
-import com.lab.atlasmentor.repository.ManagerEmployeeHierarchyRepository;
+import com.lab.atlasmentor.repository.*;
 import com.lab.atlasmentor.util.PasswordGenerator;
 import com.lab.atlasmentor.util.SecurityUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,10 +22,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static com.lab.atlasmentor.enums.UserRole.*;
 
 @Service
 public class AdminService {
+
+    @Autowired
+    private RoleRepository roleRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -39,16 +36,10 @@ public class AdminService {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
-    private RoleService roleService;
-
-    @Autowired
     private EmailService emailService;
 
     @Autowired
     private ReferralDetailsRepository referralDetailsRepository;
-
-    @Autowired
-    private UserRoleRepository userRoleRepository;
 
     @Autowired
     private BranchRepository branchRepository;
@@ -62,9 +53,9 @@ public class AdminService {
     @Autowired
     private ManagerEmployeeHierarchyRepository managerEmployeeHierarchyRepository;
 
-    public UserResponse createUser(CreateUserRequest request, com.lab.atlasmentor.enums.UserRole createdByRole) {
+    public UserResponse createUser(CreateUserRequest request, String createdByRoleName) {
         // Validate role creation permissions
-        validateRoleCreation(request.getRole(), createdByRole);
+        validateRoleCreation(request.getRole(), createdByRoleName);
 
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email already exists");
@@ -78,12 +69,11 @@ public class AdminService {
         user.setBranchId(request.getBranchId());
         user.setIsVerified(true); // Admin-created users are pre-verified
 
+        // Set role using Role entity
+        Role role = roleRepository.findByName(request.getRole())
+                .orElseThrow(() -> new RuntimeException("Role not found: " + request.getRole()));
+        user.setRole(role);
         User savedUser = userRepository.save(user);
-        
-        // Assign role to user
-        Set<String> roles = new HashSet<>();
-        roles.add(request.getRole().name());
-        roleService.assignRolesToUser(savedUser.getId(), roles);
         
         return convertToUserResponse(savedUser);
     }
@@ -94,16 +84,16 @@ public class AdminService {
                 .collect(Collectors.toList());
     }
 
-    public List<UserResponse> getUsersByRole(com.lab.atlasmentor.enums.UserRole role) {
+    public List<UserResponse> getUsersByRole(String roleName) {
         return userRepository.findAll().stream()
-                .filter(user -> roleService.hasRole(user.getId(), role.name()))
+                .filter(user -> user.hasRole(roleName))
                 .map(this::convertToUserResponse)
                 .collect(Collectors.toList());
     }
 
     public List<ManagerResponse> getAllManagers() {
         return userRepository.findAll().stream()
-                .filter(user -> roleService.hasRole(user.getId(), com.lab.atlasmentor.enums.UserRole.MANAGER.name()))
+                .filter(user -> user.hasRole("MANAGER"))
                 .filter(user -> user.getStatus() == com.lab.atlasmentor.enums.UserStatus.ACTIVE)
                 .map(this::convertToManagerResponse)
                 .collect(Collectors.toList());
@@ -111,7 +101,7 @@ public class AdminService {
 
     public List<SeniorCounsellorResponse> getAllActiveSeniorCounsellors() {
         return userRepository.findAll().stream()
-                .filter(user -> roleService.hasRole(user.getId(), SENIOR_COUNSELLOR.name()))
+                .filter(user -> user.hasRole("SENIOR_COUNSELLOR"))
                 .filter(user -> user.getStatus() == com.lab.atlasmentor.enums.UserStatus.ACTIVE)
                 .map(this::convertToSeniorCounsellorResponse)
                 .collect(Collectors.toList());
@@ -124,31 +114,26 @@ public class AdminService {
                 .collect(Collectors.toList());
         
         // Get all users with employee roles (excluding managers)
-        List<com.lab.atlasmentor.enums.UserRole> employeeRoles = List.of(
-            JUNIOR_COUNSELLOR,
-            SENIOR_COUNSELLOR,
-            VIDEO_EDITOR
+        List<String> employeeRoles = List.of(
+            "JUNIOR_COUNSELLOR",
+            "SENIOR_COUNSELLOR",
+            "VIDEO_EDITOR"
         );
         
         return userRepository.findAll().stream()
                 .filter(user -> user.getStatus() == com.lab.atlasmentor.enums.UserStatus.ACTIVE)
                 .filter(user -> !assignedEmployeeIds.contains(user.getId()))
-                .filter(user -> {
-                    Set<String> userRoles = roleService.getUserRoles(user.getId());
-                    return userRoles.stream()
-                            .anyMatch(role -> employeeRoles.stream()
-                                    .anyMatch(empRole -> empRole.name().equals(role)));
-                })
+                .filter(user -> user.getRole() != null && employeeRoles.contains(user.getRole().getName()))
                 .map(this::convertToUnassignedEmployeeResponse)
                 .collect(Collectors.toList());
     }
 
-    public UserResponse updateUser(Long userId, CreateUserRequest request, com.lab.atlasmentor.enums.UserRole createdByRole) {
+    public UserResponse updateUser(Long userId, CreateUserRequest request, String createdByRoleName) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         // Validate role update permissions
-        validateRoleCreation(request.getRole(), createdByRole);
+        validateRoleCreation(request.getRole(), createdByRoleName);
 
         // Check if email is being changed and if new email already exists
         if (!user.getEmail().equals(request.getEmail()) && 
@@ -165,12 +150,11 @@ public class AdminService {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
         }
 
+        // Update role using Role entity
+        Role role = roleRepository.findByName(request.getRole())
+                .orElseThrow(() -> new RuntimeException("Role not found: " + request.getRole()));
+        user.setRole(role);
         User updatedUser = userRepository.save(user);
-        
-        // Update role
-        Set<String> roles = new HashSet<>();
-        roles.add(request.getRole().name());
-        roleService.assignRolesToUser(updatedUser.getId(), roles);
         
         return convertToUserResponse(updatedUser);
     }
@@ -182,21 +166,21 @@ public class AdminService {
         userRepository.deleteById(userId);
     }
 
-    private void validateRoleCreation(com.lab.atlasmentor.enums.UserRole roleToCreate, com.lab.atlasmentor.enums.UserRole createdByRole) {
+    private void validateRoleCreation(String roleToCreateName, String createdByRoleName) {
         // Admin can create all roles except another admin
-        if (createdByRole == com.lab.atlasmentor.enums.UserRole.ADMIN && roleToCreate == com.lab.atlasmentor.enums.UserRole.ADMIN) {
+        if ("ADMIN".equals(createdByRoleName) && "ADMIN".equals(roleToCreateName)) {
             throw new RuntimeException("Admin cannot create another admin user");
         }
 
-        if (createdByRole == com.lab.atlasmentor.enums.UserRole.ADMIN) {
+        if ("ADMIN".equals(createdByRoleName)) {
             // Admin can create: MANAGER
-            if (roleToCreate == com.lab.atlasmentor.enums.UserRole.STUDENT) {
+            if ("STUDENT".equals(roleToCreateName)) {
                 throw new RuntimeException("Students must register themselves");
             }
-        } else if (createdByRole == com.lab.atlasmentor.enums.UserRole.MANAGER) {
+        } else if ("MANAGER".equals(createdByRoleName)) {
             // Manager can create: JUNIOR_COUNSELLOR, COUNSELLOR, VIDEO_EDITOR
-            if (!List.of(JUNIOR_COUNSELLOR, SENIOR_COUNSELLOR, com.lab.atlasmentor.enums.UserRole.VIDEO_EDITOR).contains(roleToCreate)) {
-                throw new RuntimeException("Manager can only create JUNIOR_COUNSELLOR, COUNSELLOR, or VIDEO_EDITOR users");
+            if (!List.of("JUNIOR_COUNSELLOR", "SENIOR_COUNSELLOR", "VIDEO_EDITOR").contains(roleToCreateName)) {
+                throw new RuntimeException("Manager can only create JUNIOR_COUNSELLOR, SENIOR_COUNSELLOR, or VIDEO_EDITOR users");
             }
         } else {
             throw new RuntimeException("Only ADMIN and MANAGER can create users");
@@ -236,12 +220,11 @@ public class AdminService {
             user.setUpdatedBy(currentUser);
         }
         
+        // Set REFERRAL role using Role entity
+        Role referralRole = roleRepository.findByName("REFERRAL")
+                .orElseThrow(() -> new RuntimeException("REFERRAL role not found"));
+        user.setRole(referralRole);
         User savedUser = userRepository.save(user);
-        
-        // Assign REFERRAL role
-        Set<String> roles = new HashSet<>();
-        roles.add(com.lab.atlasmentor.enums.UserRole.REFERRAL.name());
-        roleService.assignRolesToUser(savedUser.getId(), roles);
         
         // Create referral details
         try {
@@ -301,12 +284,11 @@ public class AdminService {
             user.setUpdatedBy(currentUser);
         }
         
+        // Set COMPANY role using Role entity
+        Role companyRole = roleRepository.findByName("COMPANY")
+                .orElseThrow(() -> new RuntimeException("COMPANY role not found"));
+        user.setRole(companyRole);
         User savedUser = userRepository.save(user);
-        
-        // Assign COMPANY role
-        Set<String> roles = new HashSet<>();
-        roles.add(com.lab.atlasmentor.enums.UserRole.COMPANY.name());
-        roleService.assignRolesToUser(savedUser.getId(), roles);
         
         // Create CompanyDetails entry
         CompanyDetails companyDetails = new CompanyDetails();
@@ -362,7 +344,7 @@ public class AdminService {
         
         // Get users with REFERRAL role
         Page<User> referrals = userRepository.findAll().stream()
-                .filter(user -> roleService.hasRole(user.getId(), com.lab.atlasmentor.enums.UserRole.REFERRAL.name()))
+                .filter(user -> user.hasRole("REFERRAL"))
                 .filter(user -> finalFilteredUserIds == null || finalFilteredUserIds.contains(user.getId()))
                 .filter(user -> branchId == null || user.getBranchId() != null && user.getBranchId().equals(branchId))
                 .filter(user -> search == null || search.isEmpty() || 
@@ -388,7 +370,7 @@ public class AdminService {
         
         // Get users with COMPANY role
         Page<User> companies = userRepository.findAll().stream()
-                .filter(user -> roleService.hasRole(user.getId(), com.lab.atlasmentor.enums.UserRole.COMPANY.name()))
+                .filter(user -> user.hasRole("COMPANY"))
                 .filter(user -> branchId == null || user.getBranchId() != null && user.getBranchId().equals(branchId))
                 .filter(user -> search == null || search.isEmpty() || 
                         user.getName().toLowerCase().contains(search.toLowerCase()) ||
@@ -413,7 +395,7 @@ public class AdminService {
         User company = userRepository.findById(companyId)
                 .orElseThrow(() -> new RuntimeException("Company not found"));
         
-        if (!roleService.hasRole(companyId, com.lab.atlasmentor.enums.UserRole.COMPANY.name())) {
+        if (!company.hasRole("COMPANY")) {
             throw new RuntimeException("User is not a company");
         }
         
@@ -421,12 +403,11 @@ public class AdminService {
     }
 
     public UserResponse convertToUserResponse(User user) {
-        Set<String> userRoles = roleService.getUserRoles(user.getId());
-        String primaryRole = userRoles.isEmpty() ? null : userRoles.iterator().next();
+        Role primaryRole = user.getRole();
         
         // Get referral type for users with REFERRAL role
         com.lab.atlasmentor.enums.ReferralType referralType = null;
-        if (primaryRole != null && com.lab.atlasmentor.enums.UserRole.valueOf(primaryRole) == com.lab.atlasmentor.enums.UserRole.REFERRAL) {
+        if (primaryRole != null && "REFERRAL".equals(primaryRole.getName())) {
             referralType = referralDetailsRepository.findByUserId(user.getId())
                     .map(ReferralDetails::getReferralType)
                     .orElse(null);
@@ -434,7 +415,7 @@ public class AdminService {
         
         // Get company details for users with COMPANY role
         CompanyDetailsResponse companyDetails = null;
-        if (primaryRole != null && com.lab.atlasmentor.enums.UserRole.valueOf(primaryRole) == com.lab.atlasmentor.enums.UserRole.COMPANY) {
+        if (primaryRole != null && "COMPANY".equals(primaryRole.getName())) {
             companyDetails = companyDetailsRepository.findByUserId(user.getId())
                     .map(cd -> new CompanyDetailsResponse(
                             cd.getId(),
@@ -464,7 +445,7 @@ public class AdminService {
                 user.getName(),
                 user.getEmail(),
                 user.getPhone(),
-                primaryRole != null ? com.lab.atlasmentor.enums.UserRole.valueOf(primaryRole) : null,
+                primaryRole,
                 user.getStatus(),
                 user.getIsVerified(),
                 branch,
@@ -496,9 +477,6 @@ public class AdminService {
     }
 
     private SeniorCounsellorResponse convertToSeniorCounsellorResponse(User user) {
-        Set<String> userRoles = roleService.getUserRoles(user.getId());
-        String primaryRole = userRoles.isEmpty() ? null : userRoles.iterator().next();
-        
         return new SeniorCounsellorResponse(
                 user.getId(),
                 user.getName(),
@@ -507,14 +485,11 @@ public class AdminService {
                 user.getBranchId(),
                 user.getStatus().toString(),
                 user.getIsVerified(),
-                primaryRole
+                user.getRole().getName()
         );
     }
 
     private UnassignedEmployeeResponse convertToUnassignedEmployeeResponse(User user) {
-        Set<String> userRoles = roleService.getUserRoles(user.getId());
-        String primaryRole = userRoles.isEmpty() ? null : userRoles.iterator().next();
-        
         // Get branch object
         BranchResponse branch = null;
         if (user.getBranchId() != null) {
@@ -529,7 +504,7 @@ public class AdminService {
                 user.getEmail(),
                 user.getPhone(),
                 user.getStatus(),
-                primaryRole,
+                user.getRole().getName(),
                 branch,
                 user.getCreatedAt()
         );
@@ -541,7 +516,7 @@ public class AdminService {
         User referral = userRepository.findById(referralId)
                 .orElseThrow(() -> new RuntimeException("Referral not found"));
         
-        if (!roleService.hasRole(referralId, com.lab.atlasmentor.enums.UserRole.REFERRAL.name())) {
+        if (!referral.hasRole("REFERRAL")) {
             throw new RuntimeException("User is not a referral");
         }
         
@@ -549,9 +524,7 @@ public class AdminService {
         referralDetailsRepository.findByUserId(referralId)
                 .ifPresent(referralDetails -> referralDetailsRepository.delete(referralDetails));
         
-        // Delete user roles first to avoid transient reference issues
-        // Use JPQL delete to avoid loading entities into session and row count checks
-        userRoleRepository.deleteByUserId(referralId);
+        // No need to delete user roles since we're using enum approach
         
         // Delete user
         userRepository.delete(referral);
@@ -562,7 +535,7 @@ public class AdminService {
         User referral = userRepository.findById(referralId)
                 .orElseThrow(() -> new RuntimeException("Referral not found"));
         
-        if (!roleService.hasRole(referralId, com.lab.atlasmentor.enums.UserRole.REFERRAL.name())) {
+        if (!referral.hasRole("REFERRAL")) {
             throw new RuntimeException("User is not a referral");
         }
         
@@ -595,7 +568,7 @@ public class AdminService {
         User referral = userRepository.findById(referralId)
                 .orElseThrow(() -> new RuntimeException("Referral not found"));
         
-        if (!roleService.hasRole(referralId, com.lab.atlasmentor.enums.UserRole.REFERRAL.name())) {
+        if (!referral.hasRole("REFERRAL")) {
             throw new RuntimeException("User is not a referral");
         }
         
@@ -614,7 +587,7 @@ public class AdminService {
         User company = userRepository.findById(companyId)
                 .orElseThrow(() -> new RuntimeException("Company not found"));
         
-        if (!roleService.hasRole(companyId, com.lab.atlasmentor.enums.UserRole.COMPANY.name())) {
+        if (!company.hasRole("COMPANY")) {
             throw new RuntimeException("User is not a company");
         }
         
@@ -657,7 +630,7 @@ public class AdminService {
         User company = userRepository.findById(companyId)
                 .orElseThrow(() -> new RuntimeException("Company not found"));
         
-        if (!roleService.hasRole(companyId, com.lab.atlasmentor.enums.UserRole.COMPANY.name())) {
+        if (!company.hasRole("COMPANY")) {
             throw new RuntimeException("User is not a company");
         }
         
@@ -676,7 +649,7 @@ public class AdminService {
         User company = userRepository.findById(companyId)
                 .orElseThrow(() -> new RuntimeException("Company not found"));
         
-        if (!roleService.hasRole(companyId, com.lab.atlasmentor.enums.UserRole.COMPANY.name())) {
+        if (!company.hasRole("COMPANY")) {
             throw new RuntimeException("User is not a company");
         }
         
@@ -692,7 +665,7 @@ public class AdminService {
         User company = userRepository.findById(companyId)
                 .orElseThrow(() -> new RuntimeException("Company not found"));
         
-        if (!roleService.hasRole(companyId, com.lab.atlasmentor.enums.UserRole.COMPANY.name())) {
+        if (!company.hasRole("COMPANY")) {
             throw new RuntimeException("User is not a company");
         }
         
@@ -700,9 +673,7 @@ public class AdminService {
         companyDetailsRepository.findByUserId(companyId)
                 .ifPresent(cd -> companyDetailsRepository.delete(cd));
         
-        // Delete user roles first to avoid transient reference issues
-        // Use JPQL delete to avoid loading entities into session and row count checks
-        userRoleRepository.deleteByUserId(companyId);
+        // No need to delete user roles since we're using enum approach
         
         // Delete user
         userRepository.delete(company);

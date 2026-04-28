@@ -100,8 +100,7 @@ public class HierarchyController {
                         .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId));
                     
                     // Check if user has the specified role
-                    boolean userHasRole = user.getRoles().stream()
-                        .anyMatch(role -> role.getId().equals(request.getRoleId()));
+                    boolean userHasRole = user.getRole() != null && user.getRole().getId().equals(request.getRoleId());
                     
                     if (!userHasRole) {
                         errorMessages.append("User ").append(userId).append(" does not have the specified role. ");
@@ -278,7 +277,7 @@ public class HierarchyController {
                     user.getBranchId(),
                     user.getStatus().toString(),
                     user.getIsVerified(),
-                    user.getRoles().iterator().next().getName()
+                    user.getRole().getName()
                 ))
                 .collect(java.util.stream.Collectors.toList());
             
@@ -315,7 +314,7 @@ public class HierarchyController {
                     user.getBranchId(),
                     user.getStatus().toString(),
                     user.getIsVerified(),
-                    user.getRoles().iterator().next() // Get the Role object
+                    user.getRole() // Get the Role object
                 ))
                 .collect(java.util.stream.Collectors.toList());
             
@@ -335,10 +334,10 @@ public class HierarchyController {
     public ResponseEntity<ApiResponse<List<SeniorCounsellorResponse>>> getUsersByRoleWithObject(@RequestBody RoleRequest roleRequest) {
         try {
             // First find users by role names, then filter to get only those with the specified role
-            List<User> allUsers = userRepository.findByRoleNames(List.of("SENIOR_COUNSELLOR", "JUNIOR_COUNSELLOR", "COUNSELLOR", "MANAGER"));
+            List<User> allUsers = userRepository.findByRoleNames(List.of("SENIOR_COUNSELLOR", "JUNIOR_COUNSELLOR", "MANAGER"));
             List<User> filteredUsers = allUsers.stream()
-                .filter(user -> user.getRoles().stream()
-                    .anyMatch(role -> role.getId().equals(roleRequest.getId()) || role.getName().equals(roleRequest.getName())))
+                .filter(user -> (roleRequest.getId() != null && user.getRole() != null && user.getRole().getId().intValue() == roleRequest.getId()) || 
+                              (roleRequest.getName() != null && user.hasRole(roleRequest.getName())))
                 .collect(java.util.stream.Collectors.toList());
             
             List<SeniorCounsellorResponse> userResponses = filteredUsers.stream()
@@ -350,7 +349,7 @@ public class HierarchyController {
                     user.getBranchId(),
                     user.getStatus().toString(),
                     user.getIsVerified(),
-                    user.getRoles().iterator().next().getName()
+                    user.getRole().getName()
                 ))
                 .collect(java.util.stream.Collectors.toList());
             

@@ -3,7 +3,6 @@ package com.lab.atlasmentor.controller;
 import com.lab.atlasmentor.dto.ApiResponse;
 import com.lab.atlasmentor.dto.CreateUserRequest;
 import com.lab.atlasmentor.dto.UserResponse;
-import com.lab.atlasmentor.enums.UserRole;
 import com.lab.atlasmentor.model.User;
 import com.lab.atlasmentor.service.AdminService;
 import com.lab.atlasmentor.service.JwtService;
@@ -35,15 +34,14 @@ public class AdminController {
             String token = authorization.substring(7);
             String email = jwtService.extractUsername(token);
             String roleStr = jwtService.extractRole(token);
-            UserRole createdByRole = UserRole.valueOf(roleStr);
             
             // Only ADMIN users can create other users
-            if (createdByRole != UserRole.ADMIN) {
+            if (!"ADMIN".equals(roleStr.toUpperCase())) {
                 ApiResponse<UserResponse> response = ApiResponse.badRequest("Only ADMIN users can create users");
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
             }
             
-            UserResponse createdUser = adminService.createUser(request, createdByRole);
+            UserResponse createdUser = adminService.createUser(request, roleStr.toUpperCase());
             
             ApiResponse<UserResponse> response = ApiResponse.success("User created successfully", createdUser);
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -68,8 +66,7 @@ public class AdminController {
     @GetMapping("/users/role/{role}")
     public ResponseEntity<ApiResponse<List<UserResponse>>> getUsersByRole(@PathVariable String role) {
         try {
-            UserRole userRole = UserRole.valueOf(role.toUpperCase());
-            List<UserResponse> users = adminService.getUsersByRole(userRole);
+            List<UserResponse> users = adminService.getUsersByRole(role.toUpperCase());
             ApiResponse<List<UserResponse>> response = ApiResponse.success("Users retrieved successfully", users);
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
@@ -89,15 +86,14 @@ public class AdminController {
         try {
             String token = authorization.substring(7);
             String roleStr = jwtService.extractRole(token);
-            UserRole createdByRole = UserRole.valueOf(roleStr);
             
             // Only ADMIN users can update other users
-            if (createdByRole != UserRole.ADMIN) {
+            if (!"ADMIN".equals(roleStr.toUpperCase())) {
                 ApiResponse<UserResponse> response = ApiResponse.badRequest("Only ADMIN users can update users");
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
             }
             
-            UserResponse updatedUser = adminService.updateUser(userId, request, createdByRole);
+            UserResponse updatedUser = adminService.updateUser(userId, request, roleStr.toUpperCase());
             ApiResponse<UserResponse> response = ApiResponse.success("User updated successfully", updatedUser);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

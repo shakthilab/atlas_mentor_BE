@@ -1,16 +1,14 @@
 package com.lab.atlasmentor.util;
 
 import com.lab.atlasmentor.model.User;
-import com.lab.atlasmentor.enums.UserRole;
+import com.lab.atlasmentor.model.Role;
 import com.lab.atlasmentor.repository.UserRepository;
-import com.lab.atlasmentor.service.RoleService;
+import com.lab.atlasmentor.repository.RoleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.util.HashSet;
-import java.util.Set;
 
 @Component
 public class AdminInitializer implements CommandLineRunner {
@@ -19,16 +17,13 @@ public class AdminInitializer implements CommandLineRunner {
     private UserRepository userRepository;
 
     @Autowired
-    private PasswordEncoder passwordEncoder;
+    private RoleRepository roleRepository;
 
     @Autowired
-    private RoleService roleService;
+    private PasswordEncoder passwordEncoder;
 
     @Override
     public void run(String... args) throws Exception {
-        // Initialize default roles
-        roleService.initializeDefaultRoles();
-        
         // Check if admin user already exists
         if (!userRepository.existsByEmail("admin@atlasmentor.com")) {
             User admin = new User();
@@ -37,12 +32,15 @@ public class AdminInitializer implements CommandLineRunner {
             admin.setPassword(passwordEncoder.encode("admin123"));
             admin.setIsVerified(true);
             
-            User savedAdmin = userRepository.save(admin);
+            // Get or create ADMIN role
+            Role adminRole = roleRepository.findByName("ADMIN")
+                .orElseGet(() -> {
+                    Role role = new Role("ADMIN", "System Administrator", true);
+                    return roleRepository.save(role);
+                });
+            admin.setRole(adminRole);
             
-            // Assign ADMIN role to the user
-            Set<String> roles = new HashSet<>();
-            roles.add(UserRole.ADMIN.name());
-            roleService.assignRolesToUser(savedAdmin.getId(), roles);
+            userRepository.save(admin);
             
             System.out.println("=================================");
             System.out.println("ADMIN USER CREATED SUCCESSFULLY");

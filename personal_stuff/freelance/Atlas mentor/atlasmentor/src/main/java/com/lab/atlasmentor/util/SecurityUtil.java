@@ -1,6 +1,5 @@
 package com.lab.atlasmentor.util;
 
-import com.lab.atlasmentor.enums.UserRole;
 import com.lab.atlasmentor.model.User;
 import com.lab.atlasmentor.repository.UserRepository;
 import com.lab.atlasmentor.service.JwtService;
@@ -16,7 +15,7 @@ public class SecurityUtil {
     @Autowired
     private UserRepository userRepository;
 
-    public UserRole extractRoleFromToken(String token) {
+    public String extractRoleFromToken(String token) {
         if (token == null || !token.startsWith("Bearer ")) {
             throw new RuntimeException("Invalid or missing authorization token");
         }
@@ -24,11 +23,11 @@ public class SecurityUtil {
         String jwt = token.substring(7);
         String role = jwtService.extractRole(jwt);
         
-        try {
-            return UserRole.valueOf(role.toUpperCase());
-        } catch (IllegalArgumentException e) {
+        if (role == null || role.trim().isEmpty()) {
             throw new RuntimeException("Invalid user role in token");
         }
+        
+        return role.toUpperCase();
     }
 
     public String extractEmailFromToken(String token) {
@@ -50,8 +49,8 @@ public class SecurityUtil {
     }
 
     public void validateAdminRole(String token) {
-        UserRole role = extractRoleFromToken(token);
-        if (role != UserRole.ADMIN) {
+        String role = extractRoleFromToken(token);
+        if (!"ADMIN".equals(role)) {
             throw new RuntimeException("Access denied. Admin role required.");
         }
     }

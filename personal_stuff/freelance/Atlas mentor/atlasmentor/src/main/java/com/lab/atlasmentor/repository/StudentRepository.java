@@ -13,5 +13,5 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     
     boolean existsByEmail(String email);
     
-    long countStudentsByAssignedCounsellorId(Long counsellorId);
+    long countStudentsByAssignedBy(Long counsellorId);
 }

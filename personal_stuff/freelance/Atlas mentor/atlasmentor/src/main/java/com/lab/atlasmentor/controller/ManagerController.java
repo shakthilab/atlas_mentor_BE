@@ -3,7 +3,6 @@ package com.lab.atlasmentor.controller;
 import com.lab.atlasmentor.dto.ApiResponse;
 import com.lab.atlasmentor.dto.CreateUserRequest;
 import com.lab.atlasmentor.dto.UserResponse;
-import com.lab.atlasmentor.enums.UserRole;
 import com.lab.atlasmentor.service.AdminService;
 import com.lab.atlasmentor.service.JwtService;
 import jakarta.validation.Valid;
@@ -34,7 +33,7 @@ public class ManagerController {
             String token = authorization.substring(7); // Remove "Bearer " prefix
             String email = jwtService.extractUsername(token);
             
-            UserResponse createdUser = adminService.createUser(request, UserRole.MANAGER);
+            UserResponse createdUser = adminService.createUser(request, "MANAGER");
             
             ApiResponse<UserResponse> response = ApiResponse.success("User created successfully", createdUser);
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -47,8 +46,7 @@ public class ManagerController {
     @GetMapping("/users")
     public ResponseEntity<ApiResponse<List<UserResponse>>> getUsersByRole(@RequestParam String role) {
         try {
-            UserRole userRole = UserRole.valueOf(role.toUpperCase());
-            List<UserResponse> users = adminService.getUsersByRole(userRole);
+            List<UserResponse> users = adminService.getUsersByRole(role.toUpperCase());
             ApiResponse<List<UserResponse>> response = ApiResponse.success("Users retrieved successfully", users);
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
@@ -66,7 +64,7 @@ public class ManagerController {
             @Valid @RequestBody CreateUserRequest request,
             @RequestHeader("Authorization") String authorization) {
         try {
-            UserResponse updatedUser = adminService.updateUser(userId, request, UserRole.MANAGER);
+            UserResponse updatedUser = adminService.updateUser(userId, request, "MANAGER");
             ApiResponse<UserResponse> response = ApiResponse.success("User updated successfully", updatedUser);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

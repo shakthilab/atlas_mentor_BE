@@ -11,7 +11,6 @@ import com.lab.atlasmentor.enums.UserStatus;
 import com.lab.atlasmentor.model.EmployeeDetails;
 import com.lab.atlasmentor.model.Role;
 import com.lab.atlasmentor.model.User;
-import com.lab.atlasmentor.enums.UserRole;
 import com.lab.atlasmentor.repository.EmployeeDetailsRepository;
 import com.lab.atlasmentor.repository.UserRepository;
 import com.lab.atlasmentor.service.BranchService;
@@ -83,9 +82,7 @@ public class AuthService {
         User savedUser = userRepository.save(user);
         
         // Assign STUDENT role to registered users
-        Set<String> roles = new HashSet<>();
-        roles.add(UserRole.STUDENT.name());
-        roleService.assignRolesToUser(savedUser.getId(), roles);
+        roleService.assignRolesToUser(savedUser.getId(), "STUDENT");
         
         emailService.sendVerificationEmail(savedUser.getEmail(), verificationToken);
         
@@ -205,8 +202,8 @@ public class AuthService {
             throw new RuntimeException("Your account is not active. Please contact administrator.");
         }
 
-        Set<String> userRoles = roleService.getUserRoles(user.getId());
-        String primaryRole = userRoles.isEmpty() ? "USER" : userRoles.iterator().next();
+        String userRole = roleService.getUserRole(user.getId());
+        String primaryRole = userRole != null ? userRole : "USER";
         
         String token = jwtService.generateToken(user.getEmail(), user.getId(), primaryRole);
 
@@ -279,9 +276,9 @@ public class AuthService {
         Page<User> employees = userRepository.findEmployeesWithFilters(role, branch, searchLower, employeeRoleNames, pageable);
         
         return employees.map(user -> {
-            List<EmployeeResponse.RoleDto> roleDtos = user.getRoles().stream()
-                    .map(userRole -> new EmployeeResponse.RoleDto(userRole.getId(), userRole.getName(), userRole.getDescription()))
-                    .collect(Collectors.toList());
+            List<EmployeeResponse.RoleDto> roleDtos = List.of(
+                new EmployeeResponse.RoleDto(user.getRole().getId(), user.getRole().getName(), user.getRole().getDescription())
+            );
             
             // Create branch DTO if branchId exists
             EmployeeResponse.BranchDto branchDto = user.getBranchId() != null 
@@ -304,7 +301,7 @@ public class AuthService {
                 branchDto,
                 user.getStatus().name(),
                 user.getIsVerified(),
-                roleDtos,
+                roleDtos.get(0),
                 user.getCreatedAt(),
                 user.getUpdatedAt(),
                 user.getCreatedBy(),
@@ -320,8 +317,7 @@ public class AuthService {
         
         // Verify it's an employee (not a student or other role)
         List<String> employeeRoleNames = List.of("ADMIN", "MANAGER", "VIDEO_EDITOR", "SENIOR_COUNSELLOR", "JUNIOR_COUNSELLOR");
-        boolean isEmployee = employee.getRoles().stream()
-            .anyMatch(role -> employeeRoleNames.contains(role.getName()));
+        boolean isEmployee = employeeRoleNames.contains(employee.getRole().getName());
         
         if (!isEmployee) {
             throw new RuntimeException("User is not an employee");
@@ -345,8 +341,7 @@ public class AuthService {
         
         // Verify it's an employee (not a student or other role)
         List<String> employeeRoleNames = List.of("ADMIN", "MANAGER", "EMPLOYEE", "VIDEO_EDITOR", "COUNSELLOR");
-        boolean isEmployee = employee.getRoles().stream()
-            .anyMatch(role -> employeeRoleNames.contains(role.getName()));
+        boolean isEmployee = employeeRoleNames.contains(employee.getRole().getName());
         
         if (!isEmployee) {
             throw new RuntimeException("User is not an employee");
@@ -371,8 +366,7 @@ public class AuthService {
         
         // Verify it's an employee (not a student or other role)
         List<String> employeeRoleNames = List.of("ADMIN", "MANAGER", "EMPLOYEE", "VIDEO_EDITOR", "COUNSELLOR");
-        boolean isEmployee = employee.getRoles().stream()
-            .anyMatch(role -> employeeRoleNames.contains(role.getName()));
+        boolean isEmployee = employeeRoleNames.contains(employee.getRole().getName());
         
         if (!isEmployee) {
             throw new RuntimeException("User is not an employee");

@@ -2,7 +2,6 @@ package com.lab.atlasmentor.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
-import java.util.Set;
 import lombok.Data;
 import com.lab.atlasmentor.enums.UserStatus;
 import lombok.EqualsAndHashCode;
@@ -46,16 +45,13 @@ public class User extends BaseEntity {
     @Column(name = "password_reset_token_expires_at")
     private LocalDateTime passwordResetTokenExpiresAt;
     
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "user_roles",
-        joinColumns = @JoinColumn(name = "user_id"),
-        inverseJoinColumns = @JoinColumn(name = "role_id")
-    )
-    private Set<Role> roles;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "role_id", nullable = false)
+    private Role role;
     
-    @Column(name = "branch_id")
-    private Long branchId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
     
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
@@ -69,5 +65,29 @@ public class User extends BaseEntity {
         this.password = password;
     }
     
+    /**
+     * Check if user has a specific role by name
+     */
+    public boolean hasRole(String roleName) {
+        return role != null && role.getName().equals(roleName);
+    }
+    
+    /**
+     * Get branch ID for backward compatibility
+     */
+    public Long getBranchId() {
+        return branch != null ? branch.getId() : null;
+    }
+    
+    /**
+     * Set branch by ID for backward compatibility
+     */
+    public void setBranchId(Long branchId) {
+        // This method is for backward compatibility
+        // Actual branch entity should be set separately
+        if (branchId == null) {
+            this.branch = null;
+        }
+    }
         
 }
